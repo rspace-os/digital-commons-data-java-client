@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -225,6 +227,8 @@ class DigitalCommonsDataClientTest {
     mockServer.expect(requestTo(
             "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
         .andExpect(method(HttpMethod.POST))
+        .andExpect(header("Authorization", "Bearer " + API_ACCESS_TOKEN))
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.href").value(href))
         .andExpect(jsonPath("$.relation_type").value("related_to"))
         .andExpect(jsonPath("$.source_type").value("dataset"))

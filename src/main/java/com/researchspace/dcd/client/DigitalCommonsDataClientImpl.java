@@ -142,7 +142,7 @@ public class DigitalCommonsDataClientImpl implements DigitalCommonsDataClient {
         .sourceType(sourceType)
         .build();
 
-    return restTemplate
+    DigitalCommonsDataRelatedLink link = restTemplate
         .exchange(
             this.apiUrlBase + "/active-data-entities/datasets/drafts/" + datasetId
                 + "/related_links",
@@ -150,6 +150,11 @@ public class DigitalCommonsDataClientImpl implements DigitalCommonsDataClient {
             new HttpEntity<>(request, getHttpHeaders()),
             DigitalCommonsDataRelatedLink.class)
         .getBody();
+    if (link == null) {
+      throw new IllegalStateException("Digital Commons Data added the related link to dataset "
+          + datasetId + " but returned no body");
+    }
+    return link;
   }
 
   private HttpHeaders getHttpHeaders() {

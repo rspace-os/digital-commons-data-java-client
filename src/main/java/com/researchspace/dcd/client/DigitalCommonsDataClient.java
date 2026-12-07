@@ -54,6 +54,7 @@ public interface DigitalCommonsDataClient {
 	 *     request.
 	 * @throws org.springframework.web.client.ResourceAccessException if the service cannot be
 	 *     reached.
+	 * @throws IllegalStateException if the service accepts the link but returns no body.
 	 */
 	DigitalCommonsDataRelatedLink addRelatedLink(
 			String datasetId, String href, String relationType, String sourceType);

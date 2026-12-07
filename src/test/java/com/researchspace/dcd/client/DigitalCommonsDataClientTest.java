@@ -244,6 +244,21 @@ class DigitalCommonsDataClientTest {
   }
 
   @Test
+  public void addRelatedLinkThrowsWhenTheServiceReturnsNoBody() {
+    mockServer.expect(requestTo(
+            "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(withStatus(HttpStatus.CREATED));
+
+    IllegalStateException thrown = assertThrows(
+        IllegalStateException.class,
+        () -> digitalCommonsDataClientImpl.addRelatedLink(
+            "d7s7hypvt4", "https://example.org/plan", "related_to", "dataset")
+    );
+    assertThat(thrown.getMessage(), containsString("d7s7hypvt4"));
+  }
+
+  @Test
   public void addRelatedLinkThrowsWhenTheServiceRefusesTheValues() {
     mockServer.expect(requestTo(
             "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))

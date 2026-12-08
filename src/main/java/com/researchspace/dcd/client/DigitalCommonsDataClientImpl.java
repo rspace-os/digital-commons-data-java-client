@@ -9,6 +9,8 @@ import com.researchspace.dcd.model.DigitalCommonsDataBindingResponse;
 import com.researchspace.dcd.model.DigitalCommonsDataDataset;
 import com.researchspace.dcd.model.DigitalCommonsDataDatasetCreationRequest;
 import com.researchspace.dcd.model.DigitalCommonsDataFile;
+import com.researchspace.dcd.model.DigitalCommonsDataRelatedLink;
+import com.researchspace.dcd.model.DigitalCommonsDataRelatedLinkRequest;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -129,6 +131,30 @@ public class DigitalCommonsDataClientImpl implements DigitalCommonsDataClient {
     ).getBody();
 
     return digitalCommonsDataFile;
+  }
+
+  @Override
+  public DigitalCommonsDataRelatedLink addRelatedLink(
+      String datasetId, String href, String relationType, String sourceType) {
+    DigitalCommonsDataRelatedLinkRequest request = DigitalCommonsDataRelatedLinkRequest.builder()
+        .href(href)
+        .relationType(relationType)
+        .sourceType(sourceType)
+        .build();
+
+    DigitalCommonsDataRelatedLink link = restTemplate
+        .exchange(
+            this.apiUrlBase + "/active-data-entities/datasets/drafts/" + datasetId
+                + "/related_links",
+            HttpMethod.POST,
+            new HttpEntity<>(request, getHttpHeaders()),
+            DigitalCommonsDataRelatedLink.class)
+        .getBody();
+    if (link == null) {
+      throw new IllegalStateException("Digital Commons Data added the related link to dataset "
+          + datasetId + " but returned no body");
+    }
+    return link;
   }
 
   private HttpHeaders getHttpHeaders() {

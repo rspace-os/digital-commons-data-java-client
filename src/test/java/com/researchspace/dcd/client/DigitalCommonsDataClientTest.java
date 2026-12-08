@@ -7,8 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withUnauthorizedRequest;
@@ -17,6 +22,7 @@ import com.researchspace.dcd.client.DigitalCommonsDataClientImpl;
 import com.researchspace.dcd.model.DigitalCommonDataSubmission;
 import com.researchspace.dcd.model.DigitalCommonsDataDataset;
 import com.researchspace.dcd.model.DigitalCommonsDataFile;
+import com.researchspace.dcd.model.DigitalCommonsDataRelatedLink;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -26,10 +32,12 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 
 class DigitalCommonsDataClientTest {
@@ -210,5 +218,73 @@ class DigitalCommonsDataClientTest {
 
   }
 
+  @Test
+  public void addRelatedLinkSendsTheLinkAndReturnsItsId() throws IOException {
+    String relatedLinkResponseJson = IOUtils.resourceToString(
+        "/json/relatedLinkCreationResponse.json",
+        Charset.defaultCharset());
+    String href = "https://dmphub.example.org/dmps/10.48321/D1ABCD";
+    mockServer.expect(requestTo(
+            "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(header("Authorization", "Bearer " + API_ACCESS_TOKEN))
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.href").value(href))
+        .andExpect(jsonPath("$.relation_type").value("related_to"))
+        .andExpect(jsonPath("$.source_type").value("dataset"))
+        .andRespond(withStatus(HttpStatus.CREATED)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(relatedLinkResponseJson));
+
+    DigitalCommonsDataRelatedLink relatedLink = digitalCommonsDataClientImpl.addRelatedLink(
+        "d7s7hypvt4", href, "related_to", "dataset");
+
+    assertEquals("6f1c2b4e-0d3a-4b8e-9f27-5c1e8a7d3b90", relatedLink.getId());
+    mockServer.verify();
+  }
+
+  @Test
+  public void addRelatedLinkThrowsWhenTheServiceReturnsNoBody() {
+    mockServer.expect(requestTo(
+            "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(withStatus(HttpStatus.CREATED));
+
+    IllegalStateException thrown = assertThrows(
+        IllegalStateException.class,
+        () -> digitalCommonsDataClientImpl.addRelatedLink(
+            "d7s7hypvt4", "https://example.org/plan", "related_to", "dataset")
+    );
+    assertThat(thrown.getMessage(), containsString("d7s7hypvt4"));
+  }
+
+  @Test
+  public void addRelatedLinkThrowsWhenTheServiceRefusesTheValues() {
+    mockServer.expect(requestTo(
+            "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(withBadRequest());
+
+    HttpClientErrorException thrown = assertThrows(
+        HttpClientErrorException.class,
+        () -> digitalCommonsDataClientImpl.addRelatedLink(
+            "d7s7hypvt4", "https://example.org/plan", "not_a_relation", "not_a_source")
+    );
+    assertEquals(HttpStatus.BAD_REQUEST, thrown.getStatusCode());
+  }
+
+  @Test
+  public void addRelatedLinkThrowsWhenTheServiceCannotBeReached() {
+    mockServer.expect(requestTo(
+            "https://api.data.mendeley.com/active-data-entities/datasets/drafts/d7s7hypvt4/related_links"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(withException(new IOException("Connection refused")));
+
+    assertThrows(
+        ResourceAccessException.class,
+        () -> digitalCommonsDataClientImpl.addRelatedLink(
+            "d7s7hypvt4", "https://example.org/plan", "related_to", "dataset")
+    );
+  }
 
 }
